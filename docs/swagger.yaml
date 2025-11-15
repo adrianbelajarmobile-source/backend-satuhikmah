@@ -1,0 +1,270 @@
+definitions:
+  delivery.CalculateResultResponse:
+    properties:
+      result:
+        $ref: '#/definitions/entity.Result'
+      user:
+        properties:
+          email:
+            type: string
+          gender:
+            $ref: '#/definitions/entity.Gender'
+          id:
+            type: integer
+          name:
+            type: string
+          phone_number:
+            type: string
+        type: object
+    type: object
+  delivery.CreateUserResponse:
+    properties:
+      message:
+        type: string
+      user_id:
+        type: integer
+    type: object
+  delivery.ErrorResponse:
+    properties:
+      message:
+        type: string
+    type: object
+  delivery.GetAllQuestionsResponse:
+    properties:
+      cores:
+        description: ganti []interface{} → []entity.Core
+        items:
+          $ref: '#/definitions/entity.Core'
+        type: array
+      questions:
+        items:
+          $ref: '#/definitions/entity.Question'
+        type: array
+    type: object
+  delivery.SaveAnswersResponse:
+    properties:
+      count:
+        type: integer
+      message:
+        type: string
+    type: object
+  entity.AnswerInput:
+    properties:
+      question_id:
+        type: integer
+      score:
+        type: integer
+    type: object
+  entity.Core:
+    properties:
+      description:
+        type: string
+      id:
+        type: integer
+      name:
+        type: string
+      slug:
+        type: string
+    type: object
+  entity.Gender:
+    enum:
+    - male
+    - female
+    type: string
+    x-enum-varnames:
+    - Male
+    - Female
+  entity.Question:
+    properties:
+      core_id:
+        type: integer
+      id:
+        type: integer
+      is_negasi:
+        type: boolean
+      position:
+        type: integer
+      text:
+        type: string
+    type: object
+  entity.Result:
+    properties:
+      core1_score:
+        type: number
+      core2_score:
+        type: number
+      core3_score:
+        type: number
+      core4_score:
+        type: number
+      core5_score:
+        type: number
+      id:
+        type: integer
+      user_id:
+        type: integer
+    type: object
+  entity.SaveAnswersRequest:
+    properties:
+      answers:
+        items:
+          $ref: '#/definitions/entity.AnswerInput'
+        type: array
+      user_id:
+        type: integer
+    type: object
+  entity.User:
+    properties:
+      email:
+        type: string
+      gender:
+        $ref: '#/definitions/entity.Gender'
+      id:
+        type: integer
+      name:
+        type: string
+      phone_number:
+        type: string
+    type: object
+info:
+  contact: {}
+paths:
+  /answers:
+    post:
+      consumes:
+      - application/json
+      description: Save user's answers
+      parameters:
+      - description: Answers info
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/entity.SaveAnswersRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: answers saved
+          schema:
+            $ref: '#/definitions/delivery.SaveAnswersResponse'
+        "400":
+          description: invalid request
+          schema:
+            $ref: '#/definitions/delivery.ErrorResponse'
+        "500":
+          description: internal server error
+          schema:
+            $ref: '#/definitions/delivery.ErrorResponse'
+      summary: Save answers
+      tags:
+      - answers
+  /questions:
+    get:
+      consumes:
+      - application/json
+      description: Get all questions and their cores
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: list of questions with cores
+          schema:
+            $ref: '#/definitions/delivery.GetAllQuestionsResponse'
+        "400":
+          description: invalid request
+          schema:
+            $ref: '#/definitions/delivery.ErrorResponse'
+        "500":
+          description: internal server error
+          schema:
+            $ref: '#/definitions/delivery.ErrorResponse'
+      summary: Get all questions
+      tags:
+      - questions
+  /result:
+    post:
+      consumes:
+      - application/json
+      description: Register a new user
+      parameters:
+      - description: User info
+        in: body
+        name: user
+        required: true
+        schema:
+          $ref: '#/definitions/entity.User'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: user info with result
+          schema:
+            $ref: '#/definitions/delivery.CalculateResultResponse'
+        "400":
+          description: invalid request
+          schema:
+            $ref: '#/definitions/delivery.ErrorResponse'
+        "500":
+          description: internal server error
+          schema:
+            $ref: '#/definitions/delivery.ErrorResponse'
+      summary: Calculate result
+      tags:
+      - users
+  /users:
+    post:
+      consumes:
+      - application/json
+      description: Register a new user
+      parameters:
+      - description: User info
+        in: body
+        name: user
+        required: true
+        schema:
+          $ref: '#/definitions/entity.User'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: user created
+          schema:
+            $ref: '#/definitions/delivery.CreateUserResponse'
+        "400":
+          description: invalid request
+          schema:
+            $ref: '#/definitions/delivery.ErrorResponse'
+      summary: Create new user
+      tags:
+      - users
+  /users/{id}:
+    get:
+      consumes:
+      - application/json
+      description: Get a user by their ID
+      parameters:
+      - description: User ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: user info
+          schema:
+            $ref: '#/definitions/entity.User'
+        "400":
+          description: invalid request
+          schema:
+            $ref: '#/definitions/delivery.ErrorResponse'
+        "404":
+          description: user not found
+          schema:
+            $ref: '#/definitions/delivery.ErrorResponse'
+      summary: Get user by ID
+      tags:
+      - users
+swagger: "2.0"
