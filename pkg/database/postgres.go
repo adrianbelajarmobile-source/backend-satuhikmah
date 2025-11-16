@@ -1,22 +1,29 @@
 package database
 
 import (
-    "database/sql"
-    "log"
+	"database/sql"
+	"errors"
+	"log"
+	"os"
 
-    _ "github.com/lib/pq"
+	_ "github.com/lib/pq"
 )
 
-func ConnectPostgres(url string) *sql.DB {
-    db, err := sql.Open("postgres", url)
-    if err != nil {
-        log.Fatal("Cannot connect to PostgreSQL:", err)
-    }
+func ConnectPostgres() (*sql.DB, error) {
+	dsn := os.Getenv("DATABASE_URL")
+	if dsn == "" {
+		return nil, errors.New("DATABASE_URL is empty")
+	}
 
-    if err := db.Ping(); err != nil {
-        log.Fatal("Cannot ping SQL:", err)
-    }
+	db, err := sql.Open("postgres", dsn)
+	if err != nil {
+		return nil, err
+	}
 
-    log.Println("Database connected")
-    return db
+	if err := db.Ping(); err != nil {
+		return nil, err
+	}
+
+	log.Println("✅ Database connected")
+	return db, nil
 }

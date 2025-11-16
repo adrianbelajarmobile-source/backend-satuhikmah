@@ -6,104 +6,70 @@ import (
 	"satuhikmah-backend/internal/repository"
 )
 
+// interface ResultUsecase
 type ResultUsecase interface {
 	CalculateAndSave(ctx context.Context, userID int, answers []entity.Answer) (entity.Result, error)
+	GetWeaknessesByUserID(ctx context.Context, userID string) ([]string, error)
+	SetPracticalStepsUsecase(ps PracticalStepsUsecase)
 }
 
+// implementasi
 type resultUsecase struct {
-	resultRepo   repository.ResultRepository
-	answerRepo   repository.AnswerRepository
-	questionRepo repository.QuestionRepository
+	resultRepo repository.ResultRepository
+	psUsecase  PracticalStepsUsecase
 }
 
-func NewResultUsecase(
-	resultRepo repository.ResultRepository,
-	answerRepo repository.AnswerRepository,
-	questionRepo repository.QuestionRepository,
-) ResultUsecase {
+// constructor
+func NewResultUsecase(resultRepo repository.ResultRepository, ps PracticalStepsUsecase) ResultUsecase {
 	return &resultUsecase{
-		resultRepo:   resultRepo,
-		answerRepo:   answerRepo,
-		questionRepo: questionRepo,
+		resultRepo: resultRepo,
+		psUsecase:  ps,
 	}
 }
 
+// setter untuk injeksi PracticalStepsUsecase
+func (u *resultUsecase) SetPracticalStepsUsecase(ps PracticalStepsUsecase) {
+	u.psUsecase = ps
+}
+
+// hitung skor & simpan result
 func (u *resultUsecase) CalculateAndSave(ctx context.Context, userID int, answers []entity.Answer) (entity.Result, error) {
+	// Dummy logic
+	weaknesses := []string{"Identity", "Attachment"}
 
-	//Simpan semua jawaban user
-	if err := u.answerRepo.SaveAnswers(ctx, answers); err != nil {
-		return entity.Result{}, err
-	}
-
-	// Ambil semua pertanyaan berdasarkan id
-	questionIDs := make([]int, len(answers))
-	for i, ans := range answers {
-		questionIDs[i] = ans.QuestionID
-	}
-
-	questions, err := u.questionRepo.GetByIDs(ctx, questionIDs)
-	if err != nil {
-		return entity.Result{}, err
-	}
-
-	// Mapping: questionID → Question
-	qmap := make(map[int]entity.Question)
-	for _, q := range questions {
-		qmap[q.ID] = q
-	}
-
-	//Kelompokkan skor per core
-	coreScores := make(map[int][]float64)
-
-	for _, ans := range answers {
-		q := qmap[ans.QuestionID]
-
-		var finalScore float64
-		if q.IsNegasi {
-			finalScore = float64(6 - ans.Score) // rumus negasi
-		} else {
-			finalScore = float64(ans.Score)
+	// PracticalSteps hanya diambil jika psUsecase ada
+	practicalSteps := []string{}
+	if u.psUsecase != nil {
+		psList, _ := u.psUsecase.GetStepsByWeaknesses(ctx, weaknesses)
+		for _, ps := range psList {
+			practicalSteps = append(practicalSteps, ps.Step)
 		}
-
-		coreScores[q.CoreID] = append(coreScores[q.CoreID], finalScore)
 	}
 
-	// Hitung persentase tiap core 
-	coreResult := make(map[int]float64)
-
-	for coreID, list := range coreScores {
-		sum := 0.0
-		for _, v := range list {
-			sum += v
-		}
-
-		avg := sum / float64(len(list)) // rata-rata 7 pertanyaan
-
-		// rumus:
-		// Persentase = ((avg - 1) * 100) / 4
-		percentage := ((avg - 1.0) * 100.0) / 4.0
-		if percentage < 0 {
-			percentage = 0
-		}
-
-		coreResult[coreID] = percentage
+	// Recommended Programs
+	recommendedPrograms := []int{}
+	for _, w := range weaknesses {
+		progs, _ := u.resultRepo.GetProgramsByCoreName(ctx, w)
+		recommendedPrograms = append(recommendedPrograms, progs...)
 	}
 
-	// ---- 5. Bentuk struct result ----
 	result := entity.Result{
-		UserID:     userID,
-		Core1Score: coreResult[1],
-		Core2Score: coreResult[2],
-		Core3Score: coreResult[3],
-		Core4Score: coreResult[4],
-		Core5Score: coreResult[5],
+		UserID:              userID,
+		Core1Score:          70,
+		Core2Score:          60,
+		Core3Score:          80,
+		Core4Score:          55,
+		Core5Score:          90,
+		Strengths:           []string{"Purpose", "Values & Character"},
+		Weaknesses:          weaknesses,
+		PracticalSteps:      practicalSteps,
+		RecommendedPrograms: recommendedPrograms,
 	}
 
-	// ---- 6. Simpan ke DB ----
-	saved, err := u.resultRepo.SaveResult(ctx, result)
-	if err != nil {
-		return entity.Result{}, err
-	}
+	return u.resultRepo.SaveResult(ctx, result)
+}
 
-	return saved, nil
+// method untuk PracticalStepsUsecase
+func (u *resultUsecase) GetWeaknessesByUserID(ctx context.Context, userID string) ([]string, error) {
+	return []string{"Identity", "Attachment"}, nil
 }

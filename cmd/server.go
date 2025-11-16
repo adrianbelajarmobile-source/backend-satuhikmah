@@ -8,7 +8,7 @@ import (
 	"github.com/gofiber/fiber/v2/middleware/cors"
 	"github.com/gofiber/fiber/v2/middleware/recover"
 
-	_ "satuhikmah-backend/docs" 
+	_ "satuhikmah-backend/docs"
 	"satuhikmah-backend/internal/delivery"
 	"satuhikmah-backend/internal/repository"
 	"satuhikmah-backend/internal/usecase"
@@ -20,62 +20,68 @@ import (
 func StartServer() {
 	app := fiber.New()
 
+	// Middleware
 	app.Use(recover.New())
 	app.Use(cors.New())
 
-	dbURL := os.Getenv("DATABASE_URL")
-	if dbURL == "" {
-		log.Fatal("❌ DATABASE_URL is empty")
+	// DATABASE CONNECTION
+	db, err := database.ConnectPostgres()
+	if err != nil {
+		log.Fatal("❌ Failed to connect to database: ", err)
 	}
 
-	db := database.ConnectPostgres(dbURL)
-
-	// ============================
-	//     USER MODULE
-	// ============================
+	// USER
 	userRepo := repository.NewUserRepository(db)
 	userUsecase := usecase.NewUserUsecase(userRepo)
 	userHandler := delivery.NewUserHandler(userUsecase)
 
-	// ============================
-	//   QUESTION MODULE
-	// ============================
+	// QUESTION
 	questionRepo := repository.NewQuestionRepository(db)
 	questionUsecase := usecase.NewQuestionUsecase(questionRepo)
 	questionHandler := delivery.NewQuestionHandler(questionUsecase)
 
-	// ============================
-	//    ANSWER MODULE
-	// ============================
+	// ANSWER
 	answerRepo := repository.NewAnswerRepository(db)
 	answerUsecase := usecase.NewAnswerUsecase(answerRepo)
 	answerHandler := delivery.NewAnswerHandler(answerUsecase)
 
-	// ============================
-	//     RESULT MODULE
-	// ============================
+	// RESULT + PRACTICAL STEPS
 	resultRepo := repository.NewResultRepository(db)
-	resultUsecase := usecase.NewResultUsecase(resultRepo, answerRepo, questionRepo)
-	resultHandler := delivery.NewResultHandler(resultUsecase, userUsecase)
+	psRepo := repository.NewPracticalStepsRepository(db)
 
-	// ============================
-	//          ROUTES
-	// ============================
-	app.Get("/swagger/*", swagger.HandlerDefault) 
+	// Relation logic
+	var resultUsecase usecase.ResultUsecase
+	resultUsecase = usecase.NewResultUsecase(resultRepo, nil)
+	psUsecase := usecase.NewPracticalStepsUsecase(psRepo, resultUsecase)
+	resultUsecase.SetPracticalStepsUsecase(psUsecase)
 
-	// --- USER ---
+	// Handler
+	resultHandler := delivery.NewResultHandler(resultUsecase, userUsecase, psUsecase)
+	psHandler := delivery.NewPracticalStepsHandler(psUsecase)
+
+	// PROGRAM
+	programRepo := repository.NewProgramRepository(db)
+	programUsecase := usecase.NewProgramUsecase(programRepo)
+	programHandler := delivery.NewProgramHandler(programUsecase)
+
+	// ROUTES
+	app.Get("/swagger/*", swagger.HandlerDefault)
 	app.Post("/users", userHandler.CreateUser)
 	app.Get("/users/:id", userHandler.GetUser)
-
-	// --- QUESTIONS ---
 	app.Get("/questions", questionHandler.GetAll)
-
-	// --- ANSWERS ---
 	app.Post("/answers", answerHandler.Save)
-
-	// --- RESULT / SCORING ---
 	app.Post("/result", resultHandler.CalculateResult)
+	app.Get("/practical_steps", psHandler.GetByCores)
+	app.Get("/result/:user_id/practical_steps", psHandler.GetByUserResult)
+	app.Get("/programs", programHandler.GetPrograms)
+	app.Post("/programs", programHandler.CreateProgram)
 
-	log.Println(" Server running on port :8080")
-	log.Fatal(app.Listen(":8080"))
+	// SERVER PORT
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = "3000" // default untuk docker
+	}
+
+	log.Println("🚀 Server running on port :" + port)
+	log.Fatal(app.Listen("0.0.0.0:" + port))
 }
