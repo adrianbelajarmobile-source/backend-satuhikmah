@@ -79,7 +79,7 @@ func StartServer() {
 	// SERVER PORT
 	port := os.Getenv("PORT")
 	if port == "" {
-		port = "3000" // default untuk docker
+		port = "8080"
 	}
 
 	log.Println("🚀 Server running on port :" + port)
