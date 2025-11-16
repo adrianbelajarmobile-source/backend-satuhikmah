@@ -2,14 +2,17 @@ package main
 
 import (
 	"log"
+	"os"
 	"github.com/joho/godotenv"
 	"satuhikmah-backend/cmd"
 )
 
 func main() {
-	err := godotenv.Load()
-	if err != nil {
-		log.Println("⚠️ WARNING: No .env file found")
+	if os.Getenv("ENV") != "production" {
+		err := godotenv.Load()
+		if err != nil {
+			log.Println("⚠️ WARNING: No .env file found (development mode)")
+		}
 	}
 
 	cmd.StartServer()
