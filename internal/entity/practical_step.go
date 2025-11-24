@@ -5,3 +5,4 @@ type PracticalStep struct {
 	Core string `json:"core"`
 	Step string `json:"step"`
 }
+

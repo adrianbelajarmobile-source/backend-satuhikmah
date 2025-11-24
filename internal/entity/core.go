@@ -6,3 +6,4 @@ type Core struct {
 	Slug        string `json:"slug"`
 	Description string `json:"description"`
 }
+

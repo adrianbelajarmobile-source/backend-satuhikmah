@@ -2,6 +2,8 @@ package usecase
 
 import (
 	"context"
+	"fmt"
+	"log"
 	"satuhikmah-backend/internal/entity"
 	"satuhikmah-backend/internal/repository"
 )
@@ -19,5 +21,10 @@ func NewQuestionUsecase(r repository.QuestionRepository) *questionUsecase {
 }
 
 func (u *questionUsecase) GetAll(ctx context.Context) ([]entity.Question, []entity.Core, error) {
-	return u.repo.GetAllQuestions(ctx)
+	questions, cores, err := u.repo.GetAllQuestions(ctx)
+	if err != nil {
+		log.Println("questionUsecase.GetAll: repo.GetAllQuestions error:", err)
+		return nil, nil, fmt.Errorf("failed to get questions: %w", err)
+	}
+	return questions, cores, nil
 }

@@ -26,9 +26,8 @@ func (r *programRepository) GetProgramsByIDs(ctx context.Context, ids []int) ([]
 		return []entity.Program{}, nil
 	}
 
-	// Buat query dengan placeholder ($1,$2,...)
-	placeholders := []string{}
-	args := []interface{}{}
+	placeholders := make([]string, 0, len(ids))
+	args := make([]interface{}, 0, len(ids))
 	for i, id := range ids {
 		placeholders = append(placeholders, fmt.Sprintf("$%d", i+1))
 		args = append(args, id)
@@ -49,6 +48,9 @@ func (r *programRepository) GetProgramsByIDs(ctx context.Context, ids []int) ([]
 		}
 		programs = append(programs, p)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	return programs, nil
 }
 
@@ -57,8 +59,10 @@ func (r *programRepository) CreateProgram(ctx context.Context, dto entity.Create
 	if err != nil {
 		return 0, err
 	}
+	defer func() {
+		_ = tx.Rollback()
+	}()
 
-	// Insert ke table programs
 	var programID int
 	err = tx.QueryRowContext(ctx,
 		`INSERT INTO programs(name, description, phone_number)
@@ -68,23 +72,21 @@ func (r *programRepository) CreateProgram(ctx context.Context, dto entity.Create
 	).Scan(&programID)
 
 	if err != nil {
-		tx.Rollback()
 		return 0, err
 	}
 
-	// Insert Core Tags
 	for _, coreID := range dto.CoreIDs {
-		_, err := tx.ExecContext(ctx,
+		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO program_core_tags(program_id, core_id)
 			 VALUES ($1,$2)`,
 			programID, coreID,
-		)
-		if err != nil {
-			tx.Rollback()
+		); err != nil {
 			return 0, err
 		}
 	}
 
-	tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
 	return programID, nil
 }

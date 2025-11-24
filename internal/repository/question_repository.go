@@ -3,9 +3,9 @@ package repository
 import (
 	"context"
 	"database/sql"
-
-	"github.com/lib/pq" // ← WAJIB untuk pq.Array
 	"satuhikmah-backend/internal/entity"
+
+	"github.com/lib/pq"
 )
 
 type QuestionRepository interface {
@@ -22,8 +22,7 @@ func NewQuestionRepository(db *sql.DB) QuestionRepository {
 }
 
 func (r *questionRepository) GetAllQuestions(ctx context.Context) ([]entity.Question, []entity.Core, error) {
-
-	coresRows, err := r.db.QueryContext(ctx, 
+	coresRows, err := r.db.QueryContext(ctx,
 		"SELECT id, name, slug, description FROM cores ORDER BY id")
 	if err != nil {
 		return nil, nil, err
@@ -33,8 +32,13 @@ func (r *questionRepository) GetAllQuestions(ctx context.Context) ([]entity.Ques
 	var cores []entity.Core
 	for coresRows.Next() {
 		var c entity.Core
-		coresRows.Scan(&c.ID, &c.Name, &c.Slug, &c.Description)
+		if err := coresRows.Scan(&c.ID, &c.Name, &c.Slug, &c.Description); err != nil {
+			return nil, nil, err
+		}
 		cores = append(cores, c)
+	}
+	if err := coresRows.Err(); err != nil {
+		return nil, nil, err
 	}
 
 	questionRows, err := r.db.QueryContext(ctx,
@@ -48,14 +52,23 @@ func (r *questionRepository) GetAllQuestions(ctx context.Context) ([]entity.Ques
 	var questions []entity.Question
 	for questionRows.Next() {
 		var q entity.Question
-		questionRows.Scan(&q.ID, &q.CoreID, &q.Text, &q.Position, &q.IsNegasi)
+		if err := questionRows.Scan(&q.ID, &q.CoreID, &q.Text, &q.Position, &q.IsNegasi); err != nil {
+			return nil, nil, err
+		}
 		questions = append(questions, q)
+	}
+	if err := questionRows.Err(); err != nil {
+		return nil, nil, err
 	}
 
 	return questions, cores, nil
 }
 
 func (r *questionRepository) GetByIDs(ctx context.Context, ids []int) ([]entity.Question, error) {
+	if len(ids) == 0 {
+		return []entity.Question{}, nil
+	}
+
 	query := `
         SELECT id, core_id, text, position, isnegasi
         FROM questions 
@@ -69,13 +82,15 @@ func (r *questionRepository) GetByIDs(ctx context.Context, ids []int) ([]entity.
 	defer rows.Close()
 
 	var questions []entity.Question
-
 	for rows.Next() {
 		var q entity.Question
 		if err := rows.Scan(&q.ID, &q.CoreID, &q.Text, &q.Position, &q.IsNegasi); err != nil {
 			return nil, err
 		}
 		questions = append(questions, q)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 
 	return questions, nil

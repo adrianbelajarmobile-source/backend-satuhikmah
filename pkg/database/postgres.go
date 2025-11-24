@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log"
 	"os"
+	"time"
 
 	_ "github.com/lib/pq"
 )
@@ -20,10 +21,15 @@ func ConnectPostgres() (*sql.DB, error) {
 		return nil, err
 	}
 
+	db.SetMaxOpenConns(20) 
+	db.SetMaxIdleConns(10)  
+	db.SetConnMaxLifetime(30 * time.Minute)
+	db.SetConnMaxIdleTime(10 * time.Minute)
+
 	if err := db.Ping(); err != nil {
 		return nil, err
 	}
 
-	log.Println("✅ Database connected")
+	log.Println("✅ Database connected with pooling")
 	return db, nil
 }

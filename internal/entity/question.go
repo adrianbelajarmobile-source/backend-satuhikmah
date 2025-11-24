@@ -7,3 +7,5 @@ type Question struct {
 	Position int    `json:"position"`
 	IsNegasi bool   `json:"is_negasi"`
 }
+
+

@@ -2,6 +2,8 @@ package usecase
 
 import (
 	"context"
+	"errors"
+	"log"
 	"satuhikmah-backend/internal/entity"
 	"satuhikmah-backend/internal/repository"
 )
@@ -24,9 +26,24 @@ func NewPracticalStepsUsecase(psRepo repository.PracticalStepsRepository, ruc Re
 }
 
 func (u *practicalStepsUsecase) GetStepsByWeaknesses(ctx context.Context, weaknesses []string) ([]entity.PracticalStep, error) {
-	return u.psRepo.GetByCoreNames(ctx, weaknesses)
+	if len(weaknesses) == 0 {
+		return nil, errors.New("weaknesses cannot be empty")
+	}
+
+	steps, err := u.psRepo.GetByCoreNames(ctx, weaknesses)
+	if err != nil {
+		log.Println("error fetching practical steps:", err)
+		return nil, err
+	}
+
+	return steps, nil
 }
 
 func (u *practicalStepsUsecase) GetCoresByUserResult(ctx context.Context, userID string) ([]string, error) {
-	return u.resultUsecase.GetWeaknessesByUserID(ctx, userID)
+	cores, err := u.resultUsecase.GetWeaknessesByUserID(ctx, userID)
+	if err != nil {
+		log.Println("error getting cores from result:", err)
+		return nil, err
+	}
+	return cores, nil
 }

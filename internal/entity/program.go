@@ -12,10 +12,9 @@ type ProgramCoreTag struct {
 	CoreID    int `json:"core_id"`
 }
 
-// DTO Input untuk POST /programs
 type CreateProgramDTO struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	PhoneNumber string `json:"phone_number"`
-	CoreIDs     []int  `json:"core_ids"` // contoh: [1,3,4]
+	CoreIDs     []int  `json:"core_ids"` 
 }

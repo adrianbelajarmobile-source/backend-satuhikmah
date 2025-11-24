@@ -19,28 +19,33 @@ func NewAnswerRepository(db *sql.DB) *answerRepository {
 }
 
 func (r *answerRepository) SaveAnswers(ctx context.Context, answers []entity.Answer) error {
+	if len(answers) == 0 {
+		return nil
+	}
 
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
+	defer func() {
+		_ = tx.Rollback()
+	}()
 
-	stmt, err := tx.Prepare(`INSERT INTO answers (user_id, question_id, score) VALUES ($1,$2,$3)`)
+	stmt, err := tx.PrepareContext(ctx, `INSERT INTO answers (user_id, question_id, score) VALUES ($1,$2,$3)`)
 	if err != nil {
-		tx.Rollback()
 		return err
 	}
 	defer stmt.Close()
 
 	for _, a := range answers {
-		_, err := stmt.Exec(a.UserID, a.QuestionID, a.Score)
-		if err != nil {
-			tx.Rollback()
+		if _, err := stmt.ExecContext(ctx, a.UserID, a.QuestionID, a.Score); err != nil {
 			return err
 		}
 	}
 
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+
+	return nil
 }
-
-

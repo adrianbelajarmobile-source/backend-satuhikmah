@@ -20,7 +20,6 @@ func NewUserRepository(db *sql.DB) *userRepository {
 	return &userRepository{db}
 }
 
-// Create new user
 func (r *userRepository) Create(ctx context.Context, user entity.User) (int, error) {
 	var id int
 	err := r.db.QueryRowContext(ctx,
@@ -33,7 +32,6 @@ func (r *userRepository) Create(ctx context.Context, user entity.User) (int, err
 	return id, err
 }
 
-// Get user by email
 func (r *userRepository) GetByEmail(ctx context.Context, email string) (*entity.User, error) {
 	row := r.db.QueryRowContext(ctx,
 		`SELECT id, name, email, phone_number, gender
@@ -46,11 +44,13 @@ func (r *userRepository) GetByEmail(ctx context.Context, email string) (*entity.
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
+	if err != nil {
+		return nil, err
+	}
 
-	return &u, err
+	return &u, nil
 }
 
-// Get user by ID
 func (r *userRepository) GetByID(ctx context.Context, id int) (*entity.User, error) {
 	row := r.db.QueryRowContext(ctx,
 		`SELECT id, name, email, phone_number, gender
@@ -63,6 +63,9 @@ func (r *userRepository) GetByID(ctx context.Context, id int) (*entity.User, err
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
+	if err != nil {
+		return nil, err
+	}
 
-	return &u, err
+	return &u, nil
 }

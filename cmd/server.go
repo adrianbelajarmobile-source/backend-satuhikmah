@@ -8,26 +8,21 @@ import (
 	"github.com/gofiber/fiber/v2/middleware/cors"
 	"github.com/gofiber/fiber/v2/middleware/recover"
 
-	_ "satuhikmah-backend/docs"
 	"satuhikmah-backend/internal/delivery"
 	"satuhikmah-backend/internal/repository"
 	"satuhikmah-backend/internal/usecase"
 	"satuhikmah-backend/pkg/database"
-
-	"github.com/gofiber/swagger"
 )
 
 func StartServer() {
 	app := fiber.New()
 
-	// Middleware
 	app.Use(recover.New())
 	app.Use(cors.New())
 
-	// DATABASE CONNECTION
 	db, err := database.ConnectPostgres()
 	if err != nil {
-		log.Fatal("❌ Failed to connect to database: ", err)
+		log.Fatal("Failed to connect to database: ", err)
 	}
 
 	// USER
@@ -49,10 +44,14 @@ func StartServer() {
 	resultRepo := repository.NewResultRepository(db)
 	psRepo := repository.NewPracticalStepsRepository(db)
 
-	// Relation logic
+	// Buat ResultUsecase dengan akses QuestionRepository
 	var resultUsecase usecase.ResultUsecase
-	resultUsecase = usecase.NewResultUsecase(resultRepo, nil)
+	resultUsecase = usecase.NewResultUsecase(resultRepo, questionRepo, nil) 
+
+	// Buat PracticalStepsUsecase
 	psUsecase := usecase.NewPracticalStepsUsecase(psRepo, resultUsecase)
+
+	// Set PracticalStepsUsecase ke ResultUsecase
 	resultUsecase.SetPracticalStepsUsecase(psUsecase)
 
 	// Handler
@@ -65,7 +64,7 @@ func StartServer() {
 	programHandler := delivery.NewProgramHandler(programUsecase)
 
 	// ROUTES
-	app.Get("/swagger/*", swagger.HandlerDefault)
+
 	app.Post("/users", userHandler.CreateUser)
 	app.Get("/users/:id", userHandler.GetUser)
 	app.Get("/questions", questionHandler.GetAll)
@@ -82,6 +81,6 @@ func StartServer() {
 		port = "8080"
 	}
 
-	log.Println("🚀 Server running on port :" + port)
+	log.Println("Server running on port :" + port)
 	log.Fatal(app.Listen("0.0.0.0:" + port))
 }

@@ -25,7 +25,6 @@ func NewResultHandler(
 	}
 }
 
-// POST /result
 func (h *ResultHandler) CalculateResult(c *fiber.Ctx) error {
 	var req struct {
 		Name        string          `json:"name"`
@@ -34,19 +33,36 @@ func (h *ResultHandler) CalculateResult(c *fiber.Ctx) error {
 		Gender      entity.Gender   `json:"gender"`
 		Answers     []entity.Answer `json:"answers"`
 	}
+
 	if err := c.BodyParser(&req); err != nil {
 		return c.Status(400).JSON(fiber.Map{"message": "invalid body"})
 	}
 
-	user, _ := h.userUsecase.GetByEmail(c.Context(), req.Email)
-	userID := 0
+	if req.Email == "" {
+		return c.Status(400).JSON(fiber.Map{"message": "email is required"})
+	}
+
+	if len(req.Answers) == 0 {
+		return c.Status(400).JSON(fiber.Map{"message": "answers cannot be empty"})
+	}
+
+	user, err := h.userUsecase.GetByEmail(c.Context(), req.Email)
+	if err != nil {
+		return c.Status(500).JSON(fiber.Map{"message": "failed to fetch user"})
+	}
+
+	var userID int
+
 	if user == nil {
-		id, _ := h.userUsecase.Register(c.Context(), entity.User{
+		id, err := h.userUsecase.Register(c.Context(), entity.User{
 			Name:        req.Name,
 			Email:       req.Email,
 			PhoneNumber: req.PhoneNumber,
 			Gender:      req.Gender,
 		})
+		if err != nil {
+			return c.Status(500).JSON(fiber.Map{"message": "failed to create user"})
+		}
 		userID = id
 	} else {
 		userID = user.ID
@@ -58,11 +74,8 @@ func (h *ResultHandler) CalculateResult(c *fiber.Ctx) error {
 
 	result, err := h.resultUsecase.CalculateAndSave(c.Context(), userID, req.Answers)
 	if err != nil {
-		return c.Status(500).JSON(fiber.Map{"message": err.Error()})
+		return c.Status(500).JSON(fiber.Map{"message": "failed to calculate result"})
 	}
-
-	// Kosongkan practical steps sebelum dikirim ke client
-	// result.PracticalSteps = nil
 
 	return c.JSON(fiber.Map{
 		"user": fiber.Map{
@@ -73,5 +86,29 @@ func (h *ResultHandler) CalculateResult(c *fiber.Ctx) error {
 			"gender":       req.Gender,
 		},
 		"result": result,
+	})
+}
+
+func (h *ResultHandler) GetByUserResult(c *fiber.Ctx) error {
+	userID := c.Params("user_id")
+
+	weaknesses, err := h.resultUsecase.GetWeaknessesByUserID(c.Context(), userID)
+	if err != nil {
+		return c.Status(500).JSON(fiber.Map{
+			"message": "failed to fetch result",
+		})
+	}
+
+	steps, err := h.practicalStepsUsecase.GetStepsByWeaknesses(c.Context(), weaknesses)
+	if err != nil {
+		return c.Status(500).JSON(fiber.Map{
+			"message": "failed to fetch practical steps",
+		})
+	}
+
+	return c.JSON(fiber.Map{
+		"user_id":         userID,
+		"weaknesses":      weaknesses,
+		"practical_steps": steps,
 	})
 }

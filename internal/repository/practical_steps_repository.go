@@ -21,13 +21,19 @@ func NewPracticalStepsRepository(db *sql.DB) PracticalStepsRepository {
 }
 
 func (r *practicalStepsRepository) GetByCoreNames(ctx context.Context, coreNames []string) ([]entity.PracticalStep, error) {
-	if len(coreNames) == 0 {
-		return nil, nil
+	clean := make([]string, 0, len(coreNames))
+	for _, n := range coreNames {
+		if s := strings.TrimSpace(n); s != "" {
+			clean = append(clean, s)
+		}
+	}
+	if len(clean) == 0 {
+		return []entity.PracticalStep{}, nil
 	}
 
-	args := make([]interface{}, len(coreNames))
-	placeholders := make([]string, len(coreNames))
-	for i, name := range coreNames {
+	args := make([]interface{}, len(clean))
+	placeholders := make([]string, len(clean))
+	for i, name := range clean {
 		args[i] = name
 		placeholders[i] = "$" + strconv.Itoa(i+1)
 	}
@@ -52,6 +58,9 @@ func (r *practicalStepsRepository) GetByCoreNames(ctx context.Context, coreNames
 			return nil, err
 		}
 		steps = append(steps, s)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 
 	return steps, nil
